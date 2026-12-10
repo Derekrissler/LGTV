@@ -1,0 +1,64 @@
+/* Shared by the TV and phone screens. Kept to CSS the TV's browser (Chromium 68) understands. */
+@font-face {
+  font-family: 'Bricolage';
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+  src: url(/static/bricolage.woff2) format('woff2-variations'), url(/static/bricolage.woff2) format('woff2');
+}
+
+html, body { margin: 0; height: 100%; }
+body {
+  --sky-top: #0d0f33; --sky-mid: #1d1a4d; --sky-bot: #3b2463;
+  --ink: #fff8ea; --ink-soft: rgba(255, 248, 234, .72); --ink-faint: rgba(255, 248, 234, .16);
+  --plate: rgba(255, 255, 255, .13); --plate-strong: rgba(255, 255, 255, .24);
+  --disc: #f4efe0; --disc-glow: rgba(244, 239, 224, .16);
+  background: #1d1a4d;
+  color: var(--ink);
+  font-family: 'Bricolage', 'Avenir Next', 'Segoe UI', sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sky {
+  position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+  background: linear-gradient(to bottom, var(--sky-top) 0%, var(--sky-mid) 58%, var(--sky-bot) 100%);
+  overflow: hidden;
+}
+.sky-stars { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition: opacity 3s; }
+.sky-stars b { position: absolute; border-radius: 50%; background: #fff; }
+
+/* The sun or moon. The glow is a gradient, not a blur filter, so the TV can draw it cheaply. */
+.sky-disc {
+  position: absolute; width: 34vmin; height: 34vmin; margin: -17vmin 0 0 -17vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--disc) 0%, var(--disc) 30%, var(--disc-glow) 31%, rgba(255, 255, 255, 0) 70%);
+  transition: left 30s linear, top 30s linear;
+}
+[data-disc=moon] .sky-disc {
+  background: radial-gradient(circle, var(--disc) 0%, var(--disc) 22%, var(--disc-glow) 23%, rgba(255, 255, 255, 0) 62%);
+}
+
+.sky-clouds { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition: opacity 4s; }
+.sky-clouds i {
+  position: absolute; width: 90vw; height: 34vh; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, .2) 40%, rgba(255, 255, 255, 0) 70%);
+  animation: drift 160s linear infinite alternate;
+}
+.sky-clouds i:nth-child(1) { left: -20vw; top: 4vh; }
+.sky-clouds i:nth-child(2) { left: 30vw; top: 22vh; width: 110vw; animation-duration: 220s; animation-direction: alternate-reverse; }
+.sky-clouds i:nth-child(3) { left: -40vw; top: 40vh; width: 120vw; height: 30vh; animation-duration: 260s; }
+[data-sky=dark] .sky-clouds i {
+  background: radial-gradient(ellipse at center, rgba(190, 196, 220, .26) 0%, rgba(190, 196, 220, .1) 40%, rgba(190, 196, 220, 0) 70%);
+}
+@keyframes drift { from { transform: translateX(-6vw); } to { transform: translateX(10vw); } }
+
+.sky-fall u { position: absolute; top: -4vh; animation: fall linear infinite; }
+.sky-fall u.snow { width: .5vmin; height: .5vmin; border-radius: 50%; background: rgba(255, 255, 255, .85); }
+.sky-fall u.rain { width: 2px; height: 5vh; background: rgba(255, 255, 255, .3); transform: rotate(8deg); }
+@keyframes fall { to { transform: translate(-3vw, 110vh); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-clouds i, .sky-fall u { animation: none; }
+  .sky-disc { transition: none; }
+}

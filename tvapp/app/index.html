@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My Home</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070a; color: #f4f1ea; font-family: sans-serif; overflow: hidden; }
+  #wait { position: absolute; left: 5vw; bottom: 6vw; font-size: 1.6vw; line-height: 1.4; max-width: 50vw; opacity: 0; transition: opacity .6s; }
+  #wait.show { opacity: .8; }
+</style>
+</head>
+<body>
+<div id="wait">Waiting for the Mac. The home screen is served from it, so it has to be awake and on this Wi-Fi.</div>
+<script>
+// This app is a doorway: the real home screen is the page the hub on the Mac serves.
+// Opening it from here, instead of in the TV's browser, is what makes it full screen
+// with no address bar. HUB is written in by install.sh.
+var HUB = '__HUB_TV_URL__';
+var ICON = HUB.replace(/\/tv\?.*$/, '/static/remote-180.png');
+var tries = 0, gone = false, knocks = [];
+function go() { if (!gone) { gone = true; location.replace(HUB); } }
+function knock() {
+  // Loading a small picture tells us the hub is up before we hand the screen over to it.
+  // The TV can take several seconds to make its first connection to the Mac, so a knock is
+  // never abandoned: whichever one gets an answer, however late, opens the home screen.
+  var img = new Image();
+  img.onload = go;
+  img.src = ICON + '?t=' + Date.now();
+  knocks.push(img); // keep it alive until it answers
+  tries++;
+  if (tries >= 4) document.getElementById('wait').className = 'show';
+  if (!gone) setTimeout(knock, 3000);
+}
+knock();
+</script>
+</body>
+</html>

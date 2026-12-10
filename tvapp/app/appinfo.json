@@ -1,0 +1,14 @@
+{
+  "id": "com.derek.tvhome",
+  "version": "1.0.0",
+  "vendor": "Derek",
+  "type": "web",
+  "main": "index.html",
+  "title": "My Home",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#05070a",
+  "iconColor": "#1f2023",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

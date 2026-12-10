@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home</title>
+<style>
+  /* Sized in vw so it fills the TV whether its browser reports 1920 or 1280 wide.
+     Chromium 68: no flex gap, no inset, no clamp(), no backdrop-filter. */
+  @font-face {
+    font-family: 'Bricolage'; font-weight: 200 800; font-stretch: 75% 100%; font-display: swap;
+    src: url(/static/bricolage.woff2) format('woff2-variations'), url(/static/bricolage.woff2) format('woff2');
+  }
+  html, body { margin: 0; height: 100%; }
+  body { background: #05070a; color: #f4f1ea; overflow: hidden; font-family: 'Bricolage', 'Avenir Next', 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased;
+    --ink: #f4f1ea; --ink-soft: rgba(244, 241, 234, .72); --ink-faint: rgba(244, 241, 234, .2); --plate: rgba(255, 255, 255, .14); --plate-strong: rgba(255, 255, 255, .28); }
+  .stage { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+
+  /* The wallpaper. One still picture: web/wallpaper.jpg. */
+  .wall { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #05070a url(/static/wallpaper.jpg) center / cover no-repeat; }
+  /* The picture is already dark at the top and left, so the shade only has real work to do along
+     the bottom, where the app row sits over the pale concrete. Tinted to the photo's own blue-black. */
+  .shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background: linear-gradient(to bottom, rgba(4, 7, 11, .5) 0%, rgba(4, 7, 11, 0) 26%, rgba(4, 7, 11, 0) 54%, rgba(4, 7, 11, .62) 76%, rgba(4, 7, 11, .94) 100%);
+    transition: opacity 1.2s; }
+  .ambient .shade { opacity: .45; }
+
+  .top { position: absolute; left: 4.6vw; right: 5vw; top: 3.6vw; display: flex; justify-content: space-between; align-items: flex-start; }
+  .clock { white-space: nowrap; line-height: .82; font-variation-settings: 'wght' 720, 'wdth' 78; text-shadow: 0 .2vw 1.6vw rgba(0, 0, 0, .55); }
+  .clock .hm { font-size: 9.6vw; letter-spacing: -.015em; }
+  .clock .ap { font-size: 2.2vw; margin-left: .6vw; color: var(--ink-soft); font-variation-settings: 'wght' 500, 'wdth' 100; }
+  .date { font-size: 1.7vw; font-variation-settings: 'wght' 500, 'wdth' 100; margin: 1.3vw 0 0 .4vw; text-shadow: 0 .1vw .8vw rgba(0, 0, 0, .6); }
+  .weather { text-align: right; padding-top: .8vw; text-shadow: 0 .1vw .8vw rgba(0, 0, 0, .6); }
+  .weather .now { font-size: 1.9vw; font-variation-settings: 'wght' 500, 'wdth' 100; line-height: 1.15; }
+  .weather .range { font-size: 1.3vw; color: var(--ink-soft); margin-top: .5vw; }
+
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 5vw 2.6vw; transition: transform 1s cubic-bezier(.3, 0, .2, 1), opacity .8s; }
+  .tiles { display: flex; overflow: hidden; padding: 2vw 1.4vw 1vw; margin: 0 -1.4vw; }
+  .tile { flex: 0 0 auto; width: 8.4vw; margin-right: 1.4vw; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none; transition: transform .18s ease-out; transform-origin: center bottom; }
+  .tile .face { display: block; width: 8.4vw; height: 8.4vw; border-radius: 1.9vw; background: var(--plate); overflow: hidden; position: relative; box-shadow: 0 0 0 0 var(--ink); transition: box-shadow .18s, background .18s; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile .letter { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 4vw; font-variation-settings: 'wght' 700, 'wdth' 80; }
+  .tile .name { display: block; margin-top: .8vw; font-size: 1.15vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); font-variation-settings: 'wght' 500, 'wdth' 100; }
+  .tile .face.fire { background: linear-gradient(to top, #b5330f 0%, #e8691c 55%, #f4a23a 100%); }
+  .tile .face.fire svg { width: 62%; height: 62%; display: block; }
+  .tile.on .face.fire { background: linear-gradient(to top, #c63b12 0%, #f0741f 55%, #f8b048 100%); }
+  .tile.on { transform: scale(1.16); }
+  .tile.on .face { background: var(--plate-strong); box-shadow: 0 0 0 .3vw var(--ink); }
+  .tile.on .name { color: var(--ink); }
+  .tile.going .face { box-shadow: 0 0 0 .3vw var(--ink), 0 0 0 1vw var(--ink-faint); }
+
+  .note { font-size: 1.5vw; color: var(--ink-soft); padding: 2vw 0 3vw; max-width: 46vw; line-height: 1.35; }
+
+  /* After a quiet spell the app row steps aside and the picture is left clean. */
+  .ambient .dock { transform: translateY(15vw); opacity: 0; }
+
+  @media (prefers-reduced-motion: reduce) { .dock, .tile, .shade { transition: none; } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="wall"></div>
+  <div class="shade"></div>
+  <div class="top">
+    <div>
+      <div class="clock"><span class="hm" id="hm"></span><span class="ap" id="ap"></span></div>
+      <div class="date" id="date"></div>
+    </div>
+    <div class="weather"><div class="now" id="wnow"></div><div class="range" id="wrange"></div></div>
+  </div>
+  <div class="dock"><div class="tiles" id="tiles"></div></div>
+</div>
+<script>
+(function () {
+  var key = (/[?&]k=([^&]+)/.exec(location.search) || [])[1] || '';
+  var q = key ? '?k=' + encodeURIComponent(key) : '';
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var tilesEl = document.getElementById('tiles');
+  var tiles = [], at = 0, idleTimer = null;
+
+  function tick() {
+    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    document.getElementById('hm').textContent = ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m;
+    document.getElementById('ap').textContent = h < 12 ? 'am' : 'pm';
+    document.getElementById('date').textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+  }
+  tick(); setInterval(tick, 5000);
+
+  // Weather codes as Open-Meteo reports them (WMO).
+  function describe(code) {
+    if (code === 0) return 'clear';
+    if (code === 1) return 'mostly clear';
+    if (code === 2) return 'partly cloudy';
+    if (code === 3) return 'cloudy';
+    if (code === 45 || code === 48) return 'foggy';
+    if (code >= 51 && code <= 57) return 'drizzling';
+    if (code >= 61 && code <= 67) return 'raining';
+    if (code >= 71 && code <= 77) return 'snowing';
+    if (code >= 80 && code <= 82) return 'showers';
+    if (code === 85 || code === 86) return 'snow showers';
+    if (code >= 95) return 'stormy';
+    return '';
+  }
+  function loadWeather() {
+    fetch('/api/weather' + q).then(function (r) { return r.json(); }).then(function (w) {
+      if (w.temp === undefined) return;
+      var words = describe(w.code);
+      document.getElementById('wnow').textContent = w.temp + '\u00b0' + (words ? ' and ' + words : '') + ' in ' + w.place;
+      document.getElementById('wrange').textContent = 'High ' + w.high + '\u00b0, low ' + w.low + '\u00b0';
+    }).catch(function () {});
+  }
+  loadWeather(); setInterval(loadWeather, 10 * 60 * 1000);
+
+  /* ---------- apps ---------- */
+  function focusTile(i) {
+    if (!tiles.length) return;
+    at = Math.max(0, Math.min(tiles.length - 1, i));
+    for (var n = 0; n < tiles.length; n++) tiles[n].className = 'tile' + (n === at ? ' on' : '');
+    // Keep the focused tile in view when there are more apps than fit.
+    var el = tiles[at], box = tilesEl;
+    var left = el.offsetLeft - box.offsetLeft, pad = el.offsetWidth * 0.6;
+    if (left - pad < box.scrollLeft) box.scrollLeft = left - pad;
+    else if (left + el.offsetWidth + pad > box.scrollLeft + box.clientWidth) box.scrollLeft = left + el.offsetWidth + pad - box.clientWidth;
+  }
+
+  function launch(i) {
+    var el = tiles[i];
+    if (!el) return;
+    el.className = 'tile on going';
+    fetch('/api/launch' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: el.getAttribute('data-id') }) })
+      .then(function (r) { return r.json(); })
+      .then(function (res) { if (!res.ok) note("Couldn't open that app. " + (res.error || '')); })
+      .catch(function () { note("Couldn't reach the Mac. Check that it's awake."); });
+    setTimeout(function () { if (tiles[i]) tiles[i].className = 'tile' + (i === at ? ' on' : ''); }, 1500);
+  }
+
+  function note(text) {
+    var n = document.getElementById('note');
+    if (!n) { n = document.createElement('div'); n.id = 'note'; n.className = 'note'; tilesEl.parentNode.insertBefore(n, tilesEl); }
+    n.textContent = text;
+    setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 8000);
+  }
+
+  var FLAME = '<svg viewBox="0 0 24 24"><path d="M12.200 2.500c.600 3.300-1.300 5-2.900 6.900C7.800 11.200 6.500 13 6.500 15.300a5.500 5.500 0 0 0 11 0c0-1.700-.700-3.200-1.500-4.300-.400 1.200-1.100 2-2.100 2.400.500-3.500-.300-7.700-1.700-10.900z" fill="#fff3d6"/><path d="M12 13.200c-1.200 1.300-2 2.300-2 3.600a2 2 0 0 0 4 0c0-1.300-.900-2.400-2-3.600z" fill="#ff9a3d"/></svg>';
+  function loadApps() {
+    fetch('/api/apps' + q).then(function (r) { return r.json(); }).then(function (res) {
+      if (!res.apps || !res.apps.length) {
+        tilesEl.innerHTML = '<div class="note">The app list didn’t load. Make sure the Mac is awake and on this Wi-Fi, then reopen this screen.</div>';
+        return;
+      }
+      tilesEl.innerHTML = '';
+      tiles = res.apps.map(function (a, i) {
+        var b = document.createElement('button');
+        b.className = 'tile'; b.setAttribute('data-id', a.id);
+        var face = document.createElement('span'); face.className = 'face';
+        var letter = document.createElement('span'); letter.className = 'letter'; letter.textContent = a.title.charAt(0);
+        face.appendChild(letter);
+        if (a.id === 'fireplace') { face.className = 'face fire'; letter.innerHTML = FLAME; }
+        if (a.icon) {
+          var img = new Image();
+          img.onload = function () { letter.style.display = 'none'; face.appendChild(img); };
+          img.alt = '';
+          img.src = '/api/icon' + (q ? q + '&' : '?') + 'id=' + encodeURIComponent(a.id);
+        }
+        var name = document.createElement('span'); name.className = 'name'; name.textContent = a.title;
+        b.appendChild(face); b.appendChild(name);
+        b.onclick = function () { wake(); focusTile(i); launch(i); };
+        b.onmouseover = function () { if (document.body.className !== 'ambient') focusTile(i); };
+        tilesEl.appendChild(b);
+        return b;
+      });
+      focusTile(0);
+    }).catch(function () {
+      tilesEl.innerHTML = '<div class="note">Can’t reach the Mac. Check that it’s awake and on this Wi-Fi.</div>';
+    });
+  }
+  loadApps();
+
+  function wake() {
+    document.body.className = '';
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { document.body.className = 'ambient'; }, 40000);
+  }
+  wake();
+
+  document.addEventListener('keydown', function (e) {
+    var wasAmbient = document.body.className === 'ambient';
+    wake();
+    if (wasAmbient) { e.preventDefault(); return; } // first press only brings the menu back
+    if (e.keyCode === 37) { focusTile(at - 1); e.preventDefault(); }
+    else if (e.keyCode === 39) { focusTile(at + 1); e.preventDefault(); }
+    else if (e.keyCode === 13) { launch(at); e.preventDefault(); }
+  });
+  // Browsers fire a mousemove when the layout shifts under a still pointer; only real movement counts.
+  var lastX = -1, lastY = -1;
+  document.addEventListener('mousemove', function (e) {
+    if (e.screenX === lastX && e.screenY === lastY) return;
+    var first = lastX < 0;
+    lastX = e.screenX; lastY = e.screenY;
+    px = e.clientX; py = e.clientY;
+    if (!first) wake();
+    if (!edgeRaf) edgeRaf = requestAnimationFrame(edgeLoop);
+  });
+  document.addEventListener('mouseleave', function () { px = -1; });
+
+  // Pointer scrolling for the app row: rest the pointer near the left or right edge and the
+  // row slides that way, faster the closer it is to the edge. A scroll wheel moves it too.
+  var px = -1, py = -1, edgeRaf = 0;
+  function edgeLoop() {
+    edgeRaf = 0;
+    if (document.body.className === 'ambient' || px < 0) return;
+    var w = window.innerWidth, h = window.innerHeight, zone = w * 0.1, v = 0;
+    if (py > h * 0.6) {
+      if (px > w - zone) v = 2 + 16 * (px - (w - zone)) / zone;
+      else if (px < zone) v = -(2 + 16 * (zone - px) / zone);
+    }
+    if (!v) return;
+    var before = tilesEl.scrollLeft;
+    tilesEl.scrollLeft = before + v;
+    if (tilesEl.scrollLeft !== before) edgeRaf = requestAnimationFrame(edgeLoop); // stop at the end of the row
+  }
+  document.addEventListener('wheel', function (e) {
+    wake();
+    tilesEl.scrollLeft += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY);
+    e.preventDefault();
+  }, { passive: false });
+
+  if (/[?&]ambient=1/.test(location.search)) { clearTimeout(idleTimer); document.body.className = 'ambient'; }
+})();
+</script>
+</body>
+</html>

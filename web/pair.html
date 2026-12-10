@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add the phone app</title>
+<link rel="stylesheet" href="/static/sky.css">
+<style>
+  .wrap { position: fixed; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; padding: 0 7vw; }
+  .code { flex: 0 0 auto; width: 30vw; height: 30vw; background: #fff; border-radius: 2vw; padding: 1.6vw; box-sizing: border-box; margin-right: 6vw; }
+  .code svg, .code img { width: 100%; height: 100%; display: block; }
+  h1 { font-size: 5.2vw; line-height: 1; margin: 0 0 3vw; letter-spacing: -.01em; font-variation-settings: 'wght' 750, 'wdth' 80; }
+  ol { margin: 0; padding: 0 0 0 1.2em; font-size: 2.2vw; line-height: 1.5; font-variation-settings: 'wght' 500; }
+  .sky-disc { display: none; }
+  p { font-size: 1.5vw; color: var(--ink-soft); margin: 2.4vw 0 0; max-width: 40vw; line-height: 1.4; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="code" id="code"></div>
+  <div>
+    <h1>Put the TV on your phone</h1>
+    <ol>
+      <li>Point your iPhone camera at the code and open the link in Safari.</li>
+      <li>Tap Share, then Add to Home Screen.</li>
+    </ol>
+    <p>Your phone has to be on the same Wi-Fi as this TV. The code is private to this house, so don’t post a photo of it.</p>
+  </div>
+</div>
+<script src="/static/sky.js"></script>
+<script src="/static/qrcode.js"></script>
+<script>
+(function () {
+  new Sky(document.body);
+  var key = (/[?&]k=([^&]+)/.exec(location.search) || [])[1] || '';
+  fetch('/api/links?k=' + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (l) {
+    var qr = qrcode(0, 'M'); qr.addData(l.phone); qr.make();
+    document.getElementById('code').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+screenshot.jpg
+tvapp/.tools/
+tvapp/build/
+__pycache__/
+.DS_Store

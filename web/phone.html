@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Remote">
+<meta name="theme-color" content="#1f2023">
+<link rel="apple-touch-icon" href="/static/remote-180.png">
+<title>Remote</title>
+<style>
+  /* A handset: graphite body, raised rubber keys, one red power key, a matte touch surface. */
+  :root {
+    --body: #1f2023; --body-low: #17181a;
+    --key: #303238; --key-top: #3a3c43; --key-down: #26282c; --drop: #0c0d0e;
+    --well: #131416; --rim: #2c2e33;
+    --label: #e9e7e2; --dim: #8e9097; --power: #c8372d; --power-top: #dc4a3f;
+  }
+  html, body { margin: 0; height: 100%; }
+  body {
+    position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--body-low); color: var(--label);
+    font-family: -apple-system, 'SF Pro Text', system-ui, 'Helvetica Neue', sans-serif;
+    -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; font: inherit; }
+  svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  .app {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    display: flex; flex-direction: column; box-sizing: border-box;
+    padding: env(safe-area-inset-top) 0 0;
+    background: linear-gradient(to bottom, var(--body) 0%, var(--body-low) 100%);
+  }
+
+  /* Top row: power on the left, Chat / Remote on the right. */
+  .bar-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 4px; }
+  .views { display: flex; padding: 3px; border-radius: 12px; background: var(--well); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .6); }
+  .views button { border: 0; background: none; color: var(--dim); font-size: 14px; font-weight: 600; padding: 7px 18px; border-radius: 9px; }
+  .views button[aria-pressed=true] { background: var(--key); color: var(--label); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+
+  /* Keys sit proud of the body and travel 2px when pressed. */
+  .key {
+    border: 0; border-radius: 14px; height: 58px; padding: 0; color: var(--label);
+    background: linear-gradient(to bottom, var(--key-top), var(--key));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 2px 0 var(--drop), 0 3px 6px rgba(0, 0, 0, .35);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: transform .05s, box-shadow .05s;
+  }
+  .key span { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--dim); margin-top: 4px; }
+  .key:active, .key.held { transform: translateY(2px); background: var(--key-down); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5), 0 0 0 var(--drop); }
+  .key.power { width: 50px; height: 50px; border-radius: 50%; color: #fff; background: linear-gradient(to bottom, var(--power-top), var(--power)); }
+  .key.power:active, .key.power.held { background: var(--power); }
+
+  .view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .view[hidden] { display: none; }
+
+  /* ---- Remote ---- */
+  .remote { padding: 8px 16px calc(14px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  .keys { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr 1fr 62px; grid-template-rows: 58px 58px; gap: 10px; }
+  /* Volume is one tall rocker, as on a handset. */
+  .rocker { grid-column: 4; grid-row: 1 / span 2; display: flex; flex-direction: column; border-radius: 31px; overflow: hidden;
+    background: linear-gradient(to bottom, var(--key-top), var(--key));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 2px 0 var(--drop), 0 3px 6px rgba(0, 0, 0, .35); }
+  .rocker .key { flex: 1 1 0; height: auto; border-radius: 0; background: none; box-shadow: none; }
+  .rocker .key:active, .rocker .key.held { transform: none; background: var(--key-down); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); }
+  .rocker i { flex: 0 0 auto; font-style: normal; text-align: center; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--dim); pointer-events: none; }
+
+  .typebar { flex: 0 0 auto; display: flex; align-items: center; margin-top: 14px; background: var(--well); border: 1px solid var(--rim); border-radius: 14px; padding: 3px 3px 3px 14px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); }
+  .typebar input { flex: 1 1 auto; min-width: 0; height: 42px; border: 0; background: none; color: var(--label); font: inherit; font-size: 16px; outline: none; -webkit-user-select: text; user-select: text; }
+  .typebar input::placeholder { color: var(--dim); }
+  .typebar button { flex: 0 0 auto; border: 0; font-size: 14px; font-weight: 600; height: 42px; padding: 0 14px; border-radius: 11px; }
+  .typebar .clear { background: none; color: var(--dim); }
+  .typebar .enter { background: var(--key); color: var(--label); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+
+  .padhead { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; margin: 12px 2px 8px; }
+  .padhead p { margin: 0 10px 0 0; font-size: 12px; line-height: 1.3; color: var(--dim); }
+  .mode { flex: 0 0 auto; display: flex; padding: 3px; border-radius: 10px; background: var(--well); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .6); }
+  .mode button { border: 0; background: none; color: var(--dim); font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 7px; }
+  .mode button[aria-pressed=true] { background: var(--key); color: var(--label); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+
+  /* The touch surface: a matte well set into the body. */
+  .pad { flex: 1 1 auto; min-height: 130px; position: relative; border-radius: 26px; overflow: hidden; touch-action: none;
+    background: var(--well); border: 1px solid var(--rim); box-shadow: inset 0 3px 10px rgba(0, 0, 0, .7); }
+  .pad .puck { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; pointer-events: none;
+    border: 2px solid var(--rim); box-sizing: border-box; transition: transform .3s cubic-bezier(.2, .9, .3, 1.2), border-color .15s, background .15s; }
+  .pad.down .puck { border-color: var(--dim); background: rgba(233, 231, 226, .06); transition: border-color .1s; }
+  .pad.tap .puck { transform: scale(.72) !important; background: rgba(233, 231, 226, .2); }
+  /* A lit side shows which way the TV is being scrolled. */
+  .pad::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 26px; pointer-events: none; transition: box-shadow .15s; }
+  .pad[data-edge^=b]::after { box-shadow: inset 0 -44px 30px -30px rgba(233, 231, 226, .5); }
+  .pad[data-edge^=t]::after { box-shadow: inset 0 44px 30px -30px rgba(233, 231, 226, .5); }
+  .pad[data-edge=r]::after { box-shadow: inset -44px 0 30px -30px rgba(233, 231, 226, .5); }
+  .pad[data-edge=l]::after { box-shadow: inset 44px 0 30px -30px rgba(233, 231, 226, .5); }
+
+  /* While the iPhone keyboard is up, the keys step aside so the text box and pad still fit. */
+  .padtyping .keys { display: none; }
+  .padtyping .typebar { margin-top: 2px; }
+
+  /* ---- Chat ---- */
+  .log { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 20px 14px; -webkit-user-select: text; user-select: text; }
+  .log p { margin: 0; max-width: 34em; }
+  .log .you { font-size: 15px; color: var(--dim); margin-top: 18px; }
+  .log .tv { font-size: 18px; line-height: 1.35; margin-top: 4px; font-weight: 500; }
+  .log .tv.wait { color: var(--dim); }
+  .log .start { font-size: 18px; line-height: 1.35; font-weight: 600; margin-top: 6px; }
+  .log .start span { display: block; font-size: 15px; color: var(--dim); margin-top: 8px; font-weight: 400; }
+  .bar { flex: 0 0 auto; padding: 8px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .compose { display: flex; align-items: flex-end; background: var(--well); border: 1px solid var(--rim); border-radius: 22px; padding: 4px 4px 4px 16px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); }
+  .compose textarea { flex: 1 1 auto; min-width: 0; border: 0; background: none; color: var(--label); font: inherit; font-size: 16px; line-height: 1.3;
+    padding: 9px 8px 9px 0; resize: none; outline: none; max-height: 110px; box-sizing: border-box; -webkit-user-select: text; user-select: text; }
+  .compose textarea::placeholder { color: var(--dim); }
+  .send { flex: 0 0 auto; border: 0; border-radius: 18px; height: 38px; padding: 0 16px; background: var(--label); color: var(--body); font-size: 15px; font-weight: 600; }
+  .send:disabled { opacity: .3; }
+
+  @media (prefers-reduced-motion: reduce) { .pad .puck, .key { transition: none; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="bar-top">
+    <button class="key power" id="power" data-msg='{"t":"p"}' aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+    <div class="views" role="group" aria-label="View">
+      <button id="vTalk" aria-pressed="true">Chat</button>
+      <button id="vRemote" aria-pressed="false">Remote</button>
+    </div>
+  </div>
+
+  <div class="view" id="chatView">
+    <div class="log" id="log" aria-live="polite">
+      <p class="start">What should the TV do?<span>Type it, like “open YouTube”, “volume to 12” or “find Mt. Washington winter videos”.</span></p>
+    </div>
+    <div class="bar">
+      <form class="compose" id="form">
+        <textarea id="text" rows="1" placeholder="Message the TV" enterkeyhint="send" autocomplete="off"></textarea>
+        <button class="send" id="send" disabled>Send</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="view remote" id="remoteView" hidden>
+    <div class="keys">
+      <button class="key" data-b="BACK"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Back</span></button>
+      <button class="key" data-b="HOME"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg><span>TV home</span></button>
+      <button class="key" data-msg='{"t":"h"}'><svg viewBox="0 0 24 24"><path d="m2.5 19 6.5-11 4.5 7 2.5-3.5L21.500 19z"/><circle cx="17.500" cy="6" r="1.800"/></svg><span>My home</span></button>
+      <button class="key" data-b="PLAY"><svg viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z" fill="currentColor"/></svg><span>Play</span></button>
+      <button class="key" data-b="PAUSE"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg><span>Pause</span></button>
+      <button class="key" data-b="MUTE"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="m16 9.500 5 5m0-5-5 5"/></svg><span>Mute</span></button>
+      <div class="rocker">
+        <button class="key" data-b="VOLUMEUP" data-repeat="1" aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M12 5.500v13M5.500 12h13"/></svg></button>
+        <i>Vol</i>
+        <button class="key" data-b="VOLUMEDOWN" data-repeat="1" aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M5.500 12h13"/></svg></button>
+      </div>
+    </div>
+    <form class="typebar" id="typeform">
+      <input id="type" type="text" placeholder="Type into the TV’s text box" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+      <button type="button" class="clear" id="typeclear" aria-label="Clear text" hidden>Clear</button>
+      <button class="enter" id="typeenter">Enter</button>
+    </form>
+    <div class="padhead">
+      <p id="padhint"></p>
+      <div class="mode" role="group" aria-label="Pad mode">
+        <button id="mArrows" aria-pressed="true">Arrows</button>
+        <button id="mPointer" aria-pressed="false">Pointer</button>
+      </div>
+    </div>
+    <div class="pad" id="pad" aria-label="Touch pad"><div class="puck" id="puck"></div></div>
+  </div>
+</div>
+<script>
+(function () {
+  var key = new URLSearchParams(location.search).get('k') || '';
+  var q = key ? '?k=' + encodeURIComponent(key) : '';
+  var $ = function (id) { return document.getElementById(id); };
+  var app = $('app'), log = $('log');
+  var text = $('text'), send = $('send'), form = $('form');
+  var busy = false, started = false;
+  function remember(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  var link = document.createElement('link');
+  link.rel = 'manifest'; link.href = '/manifest.json' + q;
+  document.head.appendChild(link);
+
+  /* ---------- Chat / Remote switch ---------- */
+  function show(view) {
+    var remote = view === 'remote';
+    $('chatView').hidden = remote; $('remoteView').hidden = !remote;
+    $('vTalk').setAttribute('aria-pressed', remote ? 'false' : 'true');
+    $('vRemote').setAttribute('aria-pressed', remote ? 'true' : 'false');
+    $('power').style.visibility = remote ? 'visible' : 'hidden';
+    remember('view', view);
+    if (remote) { text.blur(); connect(); }
+  }
+  $('vTalk').onclick = function () { show('talk'); };
+  $('vRemote').onclick = function () { show('remote'); };
+
+  /* ---------- Chat: typed messages go to Claude Code on the Mac ---------- */
+  function add(cls, t) {
+    if (!started) { log.innerHTML = ''; started = true; }
+    var p = document.createElement('p'); p.className = cls; p.textContent = t;
+    log.appendChild(p); log.scrollTop = log.scrollHeight;
+    return p;
+  }
+
+  function ask(t) {
+    t = (t || '').trim();
+    if (!t || busy) return;
+    busy = true;
+    text.value = ''; resize(); send.disabled = true;
+    add('you', t);
+    var reply = add('tv wait', 'Working on it');
+    fetch('/api/chat' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t }) })
+      .then(function (r) {
+        if (r.status === 403) throw new Error('key');
+        return r.json();
+      })
+      .then(function (res) { reply.textContent = res.reply; })
+      .catch(function (e) {
+        reply.textContent = e.message === 'key'
+          ? 'This phone isn’t paired any more. Ask Claude to show the QR code on the TV and scan it again.'
+          : 'Can’t reach the Mac. Check that it’s awake and that this phone is on the home Wi-Fi.';
+      })
+      .then(function () {
+        busy = false; reply.className = 'tv';
+        send.disabled = !text.value.trim(); log.scrollTop = log.scrollHeight;
+      });
+  }
+
+  function resize() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 110) + 'px'; }
+  text.addEventListener('input', function () { resize(); send.disabled = busy || !text.value.trim(); });
+  text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(text.value); } });
+  form.addEventListener('submit', function (e) { e.preventDefault(); ask(text.value); text.focus(); });
+
+  // Keep the message box above the iPhone keyboard.
+  if (window.visualViewport) {
+    var fit = function () {
+      app.style.height = visualViewport.height + 'px';
+      app.style.top = visualViewport.offsetTop + 'px';
+      log.scrollTop = log.scrollHeight;
+    };
+    visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit);
+  }
+
+  /* ---------- Remote: straight to the TV, no AI in between ---------- */
+  var ws = null, wsTimer = null;
+  var pad = $('pad'), puck = $('puck'), padhint = $('padhint');
+  var mode = recall('padmode') === 'pointer' ? 'pointer' : 'arrows';
+  var HINTS = {
+    arrows: 'Swipe to move, tap to select. Two fingers scroll.',
+    pointer: 'Drag to move, tap to click. Hold at an edge of the pad to scroll.'
+  };
+
+  function connect() {
+    if (ws && ws.readyState < 2) return;
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws' + q);
+    ws.onopen = function () { padhint.textContent = HINTS[mode]; };
+    ws.onmessage = function (e) {
+      try {
+        var m = JSON.parse(e.data);
+        if (m.error) say2('The TV isn’t answering. Is it on?');
+        else if (m.note) say2(m.note);
+      } catch (err) {}
+    };
+    ws.onclose = function () {
+      padhint.textContent = 'Reconnecting to the Mac';
+      clearTimeout(wsTimer);
+      if (!$('remoteView').hidden && !document.hidden) wsTimer = setTimeout(connect, 1200);
+    };
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('remoteView').hidden) connect(); });
+  // A short message in the hint line that gives way to the usual hint again.
+  var noteTimer = null;
+  function say2(t) {
+    padhint.textContent = t; clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { padhint.textContent = HINTS[mode]; }, 5000);
+  }
+  function tx(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); else connect(); }
+
+  function setMode(m) {
+    mode = m; remember('padmode', m);
+    $('mArrows').setAttribute('aria-pressed', m === 'arrows' ? 'true' : 'false');
+    $('mPointer').setAttribute('aria-pressed', m === 'pointer' ? 'true' : 'false');
+    padhint.textContent = HINTS[m];
+  }
+  $('mArrows').onclick = function () { setMode('arrows'); };
+  $('mPointer').onclick = function () { setMode('pointer'); };
+  setMode(mode);
+
+  var STEP = 42;        // px of swipe per arrow press
+  var POINTER_GAIN = 2.4; // TV pixels per phone pixel
+  var EDGE = 46;        // px band along each side of the pad that scrolls (Pointer mode)
+  var SCROLL_DOWN = -1; // sign the TV expects for "scroll down"; flip to 1 if it scrolls the wrong way
+  var t0 = null, pend = { dx: 0, dy: 0, sy: 0 }, raf = 0, edgeTimer = null, edge = { x: 0, y: 0 };
+
+  // While a finger rests in the band along a side of the pad, the TV keeps scrolling that way:
+  // drag the pointer toward the bottom of a page, keep your finger at the bottom, and it scrolls on.
+  function edgeAt(x, y) {
+    var r = pad.getBoundingClientRect(), ex = 0, ey = 0;
+    if (y > r.bottom - EDGE) ey = Math.min(1, (y - (r.bottom - EDGE)) / EDGE) + .4;
+    else if (y < r.top + EDGE) ey = -(Math.min(1, ((r.top + EDGE) - y) / EDGE) + .4);
+    if (x > r.right - EDGE) ex = Math.min(1, (x - (r.right - EDGE)) / EDGE) + .4;
+    else if (x < r.left + EDGE) ex = -(Math.min(1, ((r.left + EDGE) - x) / EDGE) + .4);
+    return { x: ex, y: ey };
+  }
+  function setEdge(e) {
+    edge = e;
+    pad.setAttribute('data-edge', (e.y > 0 ? 'b' : e.y < 0 ? 't' : '') + (e.x > 0 ? 'r' : e.x < 0 ? 'l' : ''));
+    if ((e.x || e.y) && !edgeTimer) {
+      edgeTimer = setInterval(function () {
+        if (!edge.x && !edge.y) return;
+        // Down the page is SCROLL_DOWN; the pointer also keeps nudging into that edge, so
+        // screens that scroll when the pointer touches their edge (like the home row) follow too.
+        tx({ t: 's', dx: Math.round(edge.x * 3), dy: Math.round(edge.y * 3) * SCROLL_DOWN });
+        tx({ t: 'm', dx: Math.round(edge.x * 14), dy: Math.round(edge.y * 14) });
+      }, 70);
+    } else if (!e.x && !e.y && edgeTimer) { clearInterval(edgeTimer); edgeTimer = null; }
+  }
+
+  function flush() {
+    raf = 0;
+    var dx = Math.round(pend.dx), dy = Math.round(pend.dy), sy = Math.round(pend.sy);
+    if (dx || dy) { tx({ t: 'm', dx: dx, dy: dy }); pend.dx -= dx; pend.dy -= dy; }
+    if (sy) { tx({ t: 's', dx: 0, dy: sy }); pend.sy -= sy; }
+  }
+  function queue() { if (!raf) raf = requestAnimationFrame(flush); }
+  function puckTo(x, y) { puck.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
+
+  pad.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    var t = e.touches[0];
+    if (e.touches.length === 1) {
+      t0 = { x: t.clientX, y: t.clientY, lx: t.clientX, ly: t.clientY, ax: 0, ay: 0, at: Date.now(), moved: false, two: false };
+      pad.classList.add('down');
+    } else if (t0) { t0.two = true; t0.moved = true; t0.ly = (e.touches[0].clientY + e.touches[1].clientY) / 2; }
+  }, { passive: false });
+
+  pad.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    if (!t0) return;
+    if (e.touches.length >= 2) { // two fingers scroll the page on the TV
+      var y = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      pend.sy += (y - t0.ly) / 5; t0.ly = y; t0.two = true; t0.moved = true; queue();
+      return;
+    }
+    if (t0.two) return;
+    var t = e.touches[0], dx = t.clientX - t0.lx, dy = t.clientY - t0.ly;
+    t0.lx = t.clientX; t0.ly = t.clientY;
+    if (Math.abs(t.clientX - t0.x) + Math.abs(t.clientY - t0.y) > 10) t0.moved = true;
+    puckTo((t.clientX - t0.x) * 0.5, (t.clientY - t0.y) * 0.5);
+    if (mode === 'pointer') { pend.dx += dx * POINTER_GAIN; pend.dy += dy * POINTER_GAIN; queue(); if (t0.moved) setEdge(edgeAt(t.clientX, t.clientY)); return; }
+    // Arrows: every STEP px of travel along the dominant direction is one press.
+    t0.ax += dx; t0.ay += dy;
+    if (Math.abs(t0.ax) >= Math.abs(t0.ay)) {
+      while (Math.abs(t0.ax) >= STEP) { tx({ t: 'b', n: t0.ax > 0 ? 'RIGHT' : 'LEFT' }); t0.ax -= (t0.ax > 0 ? STEP : -STEP); t0.ay = 0; }
+    } else {
+      while (Math.abs(t0.ay) >= STEP) { tx({ t: 'b', n: t0.ay > 0 ? 'DOWN' : 'UP' }); t0.ay -= (t0.ay > 0 ? STEP : -STEP); t0.ax = 0; }
+    }
+  }, { passive: false });
+
+  function end(e) {
+    e.preventDefault();
+    if (!t0 || e.touches.length) return;
+    if (!t0.moved && Date.now() - t0.at < 400) {
+      tx(mode === 'pointer' ? { t: 'c' } : { t: 'b', n: 'ENTER' });
+      pad.classList.add('tap'); setTimeout(function () { pad.classList.remove('tap'); }, 140);
+    }
+    t0 = null; pad.classList.remove('down'); puckTo(0, 0); setEdge({ x: 0, y: 0 });
+  }
+  pad.addEventListener('touchend', end, { passive: false });
+  pad.addEventListener('touchcancel', end, { passive: false });
+
+  // Typing: whatever is in this box is mirrored into the text field focused on the TV.
+  var type = $('type'), typeclear = $('typeclear');
+  function mirror() { tx({ t: 'k', text: type.value }); typeclear.hidden = !type.value; }
+  type.addEventListener('input', mirror);
+  type.addEventListener('focus', function () { app.classList.add('padtyping'); });
+  type.addEventListener('blur', function () { app.classList.remove('padtyping'); });
+  function pressEnter() { tx({ t: 'e', text: type.value }); type.value = ''; typeclear.hidden = true; type.blur(); }
+  // These act on touch-down and keep the keyboard's focus, so the layout can't shift
+  // out from under the finger between touch and release.
+  function onPress(el, fn) {
+    var touched = false;
+    el.addEventListener('touchstart', function (e) { e.preventDefault(); touched = true; fn(); }, { passive: false });
+    el.addEventListener('mousedown', function (e) { e.preventDefault(); if (!touched) fn(); });
+  }
+  onPress(typeclear, function () { type.value = ''; mirror(); type.focus(); });
+  onPress($('typeenter'), pressEnter);
+  $('typeform').addEventListener('submit', function (e) { e.preventDefault(); pressEnter(); }); // keyboard's Search key
+
+  // Keys. Volume repeats while held.
+  Array.prototype.forEach.call(document.querySelectorAll('.key'), function (b) {
+    var timer = null, raw = b.getAttribute('data-msg');
+    var name = raw ? JSON.parse(raw) : { t: 'b', n: b.getAttribute('data-b') };
+    function stop() { clearTimeout(timer); clearInterval(timer); timer = null; b.classList.remove('held'); }
+    b.addEventListener('touchstart', function (e) {
+      e.preventDefault(); b.classList.add('held'); tx(name);
+      if (b.getAttribute('data-repeat')) timer = setTimeout(function () { timer = setInterval(function () { tx(name); }, 130); }, 420);
+    }, { passive: false });
+    b.addEventListener('touchend', function (e) { e.preventDefault(); stop(); }, { passive: false });
+    b.addEventListener('touchcancel', stop);
+    b.addEventListener('click', function () { if (!('ontouchstart' in window)) tx(name); });
+  });
+
+  show(recall('view') === 'remote' ? 'remote' : 'talk');
+})();
+</script>
+</body>
+</html>
